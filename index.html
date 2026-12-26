@@ -19,7 +19,6 @@
     --border: #d5e4f0;
     --sat: #eef6ff;
     --sun: #fff1f5;
-    --ok: #0f766e;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -27,69 +26,84 @@
     background: var(--bg); color: var(--ink);
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
     font-size: 12px;
+    -webkit-text-size-adjust: 100%;
   }
   header {
     position: sticky; top: 0; z-index: 20;
-    background: rgba(255,255,255,0.95); backdrop-filter: blur(8px);
+    background: rgba(255,255,255,0.96); backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--border);
     padding: 6px 8px;
   }
-  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
   .month-nav { display: flex; align-items: center; gap: 4px; }
   .month-nav button, .tab-btn, .btn {
     border: 1px solid var(--border); background: var(--surface); color: var(--ink);
-    border-radius: 6px; padding: 4px 7px; font-size: 11px; font-weight: 600; cursor: pointer;
+    border-radius: 6px; padding: 5px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
   }
-  .month-label { font-weight: 700; font-size: 13px; min-width: 74px; text-align: center; }
+  .month-label { font-weight: 700; font-size: 13px; min-width: 78px; text-align: center; }
   .tabs { display: flex; gap: 4px; margin-top: 6px; }
-  .tab-btn { flex: 1; text-align: center; padding: 5px 4px; }
+  .tab-btn { flex: 1; text-align: center; padding: 6px 4px; }
   .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
-  main { padding: 6px; max-width: 920px; margin: 0 auto; }
+  main { padding: 6px; max-width: 1080px; margin: 0 auto; }
   .kpi-bar {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 6px;
   }
   .kpi {
     background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
-    padding: 4px 5px; text-align: center;
+    padding: 5px; text-align: center;
   }
-  .kpi .k { font-size: 9px; color: var(--muted); }
-  .kpi .v { font-size: 12px; font-weight: 700; color: var(--ink); margin-top: 1px; }
+  .kpi .k { font-size: 10px; color: var(--muted); }
+  .kpi .v { font-size: 13px; font-weight: 700; color: var(--ink); margin-top: 1px; }
 
   .table-wrap {
     background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
-    overflow: hidden;
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
   }
-  table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  table {
+    width: 100%; min-width: 640px; border-collapse: collapse; table-layout: fixed;
+  }
   th, td {
-    border-bottom: 1px solid #e6eff6; padding: 2px 2px; height: 29px;
+    border-bottom: 1px solid #e6eff6; padding: 2px 3px; height: 32px;
     text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: 10.5px;
+    font-size: 11px;
   }
-  th { background: var(--surface-alt); color: var(--muted); font-weight: 700; height: 26px; }
+  th { background: var(--surface-alt); color: var(--muted); font-weight: 700; height: 28px; }
   tr.sat td { background: var(--sat); }
   tr.sun td { background: var(--sun); }
+
   .time-btn {
     width: 100%; border: 1px solid transparent; background: transparent;
-    border-radius: 4px; padding: 2px 0; font-size: 10.5px; color: var(--ink); cursor: pointer;
+    border-radius: 4px; padding: 3px 0; font-size: 11px; color: var(--ink); cursor: pointer;
   }
   .time-btn:active { background: var(--primary-soft); }
-  .num-in {
-    width: 100%; min-width: 0; border: 1px solid #cde0ee; border-radius: 4px;
-    padding: 1px 2px; font-size: 10px; text-align: center; background: #fff; color: var(--ink);
+
+  /* iOS Safariで自動ズームしないよう内部フォントは16px相当にし、scaleでコンパクト表示 */
+  .break-wrap {
+    width: 100%; height: 26px; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; border: 1px solid #cde0ee; border-radius: 4px; background: #fff;
   }
+  .break-in {
+    width: 135%; height: 38px; border: none; outline: none; background: transparent;
+    text-align: center; font-size: 16px; color: var(--ink);
+    transform: scale(0.72); transform-origin: center center;
+  }
+  .break-in::placeholder { color: #9bb3c7; }
+
   .pto-sel {
     width: 100%; min-width: 0; border: 1px solid #cde0ee; border-radius: 4px;
-    font-size: 9.5px; background: #fff; color: var(--ink); padding: 1px 0;
+    font-size: 10.5px; background: #fff; color: var(--ink); padding: 2px 1px;
   }
-  .memo-btn {
-    width: 100%; border: none; background: transparent; color: var(--muted);
-    font-size: 10px; cursor: pointer; padding: 2px;
+  .memo-cell-btn {
+    width: 100%; border: 1px solid transparent; background: transparent;
+    color: var(--ink); font-size: 11px; text-align: left; padding: 3px 4px;
+    cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .memo-btn.has-memo { color: var(--primary); font-weight: 700; }
-  .tpl-mini {
+  .memo-cell-btn.empty { color: #9bb3c7; }
+  .tpl-btn {
     border: 1px solid #bae6fd; background: var(--primary-soft); color: #0369a1;
-    border-radius: 4px; font-size: 9px; padding: 1px 3px; cursor: pointer;
+    border-radius: 4px; font-size: 10px; font-weight: 600; padding: 2px 5px; cursor: pointer;
+    white-space: nowrap;
   }
 
   .card {
@@ -98,10 +112,10 @@
   }
   .card h3 { margin: 0 0 8px; font-size: 13px; }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  label { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+  label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
   input[type="number"], input[type="text"], select {
     width: 100%; border: 1px solid var(--border); border-radius: 6px;
-    padding: 6px 8px; font-size: 12px; background: #fff; color: var(--ink);
+    padding: 7px 8px; font-size: 16px; background: #fff; color: var(--ink);
   }
   .total-box {
     background: var(--surface-alt); border: 1px solid #bae6fd; border-radius: 8px;
@@ -109,15 +123,14 @@
   }
   .total-box .amt { font-size: 20px; font-weight: 800; color: var(--primary); }
 
-  /* 12:00初期 スクロールピッカー */
   .modal-bg {
     position: fixed; inset: 0; background: rgba(15,41,66,0.45);
     display: none; align-items: flex-end; justify-content: center; z-index: 50;
   }
   .modal-bg.open { display: flex; }
   .sheet {
-    width: 100%; max-width: 480px; background: var(--surface);
-    border-radius: 14px 14px 0 0; padding: 12px;
+    width: 100%; max-width: 540px; max-height: 82vh; overflow-y: auto;
+    background: var(--surface); border-radius: 14px 14px 0 0; padding: 14px;
   }
   .wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
   .wheel {
@@ -125,13 +138,21 @@
     scroll-snap-type: y mandatory; background: var(--bg);
   }
   .wheel div {
-    height: 36px; line-height: 36px; text-align: center; font-size: 15px;
+    height: 36px; line-height: 36px; text-align: center; font-size: 16px;
     scroll-snap-align: center; cursor: pointer;
   }
   .wheel div.sel { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
-  .row-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+  .row-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; }
   .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-  .io-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .io-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .tpl-choice {
+    width: 100%; text-align: left; border: 1px solid var(--border); background: var(--surface);
+    border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; cursor: pointer;
+  }
+  .tpl-choice:active { background: var(--primary-soft); border-color: var(--primary); }
+  .tpl-choice .t-title { font-weight: 700; font-size: 12px; color: var(--ink); }
+  .tpl-choice .t-detail { font-size: 11px; color: var(--muted); margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -142,7 +163,7 @@
       <div class="month-label" id="monthLabel"></div>
       <button id="nextMonth" type="button">&gt;</button>
     </div>
-    <div class="io-row" style="margin:0">
+    <div class="io-row">
       <button class="btn" id="exportCsv" type="button">CSV</button>
       <button class="btn" id="exportJson" type="button">JSON保存</button>
       <button class="btn" id="importJsonBtn" type="button">復元</button>
@@ -168,14 +189,14 @@
       <table>
         <thead>
           <tr>
-            <th style="width:12%">日</th>
-            <th style="width:14%">出勤</th>
-            <th style="width:14%">退勤</th>
-            <th style="width:10%">休</th>
-            <th style="width:11%">残業</th>
-            <th style="width:16%">有給</th>
-            <th style="width:12%">メモ</th>
-            <th style="width:11%">型</th>
+            <th style="width:10%">日</th>
+            <th style="width:11%">出勤</th>
+            <th style="width:11%">退勤</th>
+            <th style="width:9%">休憩</th>
+            <th style="width:8%">残業</th>
+            <th style="width:11%">有給</th>
+            <th style="width:29%">メモ</th>
+            <th style="width:11%">テンプレ</th>
           </tr>
         </thead>
         <tbody id="sheetBody"></tbody>
@@ -189,19 +210,19 @@
       <div class="grid-2">
         <div>
           <label for="baseSalary">基本給（月給・円）</label>
-          <input type="number" id="baseSalary" min="0" step="1000" value="250000">
+          <input type="number" id="baseSalary" min="0" step="1000" placeholder="250000">
         </div>
         <div>
           <label for="otherAllowance">その他手当（円/月）</label>
-          <input type="number" id="otherAllowance" min="0" step="500" value="0">
+          <input type="number" id="otherAllowance" min="0" step="500" placeholder="0">
         </div>
         <div>
           <label for="otRate">残業代（時給・円）</label>
-          <input type="number" id="otRate" min="0" step="50" value="1800">
+          <input type="number" id="otRate" min="0" step="50" placeholder="1800">
         </div>
         <div>
           <label for="weekendRate">土日給料（時給・円）</label>
-          <input type="number" id="weekendRate" min="0" step="50" value="1500">
+          <input type="number" id="weekendRate" min="0" step="50" placeholder="1500">
         </div>
       </div>
     </div>
@@ -218,7 +239,7 @@
         <div class="kpi"><div class="k">残業代（時間×時給）</div><div class="v" id="payOt">¥0</div></div>
         <div class="kpi"><div class="k">土日給料（時間×時給）</div><div class="v" id="payWe">¥0</div></div>
       </div>
-      <p style="color:var(--muted);font-size:10.5px;margin:8px 0 0" id="paySummaryText"></p>
+      <p style="color:var(--muted);font-size:11px;margin:8px 0 0" id="paySummaryText"></p>
     </div>
   </section>
 
@@ -237,7 +258,7 @@
         </div>
         <div><label>出勤</label><button class="btn" id="tplStartBtn" type="button" style="width:100%">12:00</button></div>
         <div><label>退勤</label><button class="btn" id="tplEndBtn" type="button" style="width:100%">12:00</button></div>
-        <div><label>休憩（時間）</label><input type="number" id="tplBreak" min="0" max="12" step="0.5" value="1"></div>
+        <div><label>休憩（時間）</label><input type="number" id="tplBreak" min="0" max="12" step="0.5" placeholder="1"></div>
         <div><label>メモ</label><input type="text" id="tplMemo" placeholder="任意"></div>
       </div>
       <div class="row-actions">
@@ -269,24 +290,35 @@
   </div>
 </div>
 
-<!-- メモ・テンプレ適用モーダル -->
+<!-- メモ編集モーダル -->
 <div class="modal-bg" id="memoModal">
   <div class="sheet">
     <strong id="memoModalTitle">メモ編集</strong>
     <div style="margin-top:8px">
       <input type="text" id="memoInput" placeholder="メモを入力">
     </div>
-    <div id="memoTplChoices" class="io-row"></div>
     <div class="row-actions">
-      <button class="btn" id="cancelMemoBtn" type="button">閉じる</button>
+      <button class="btn" id="cancelMemoBtn" type="button">キャンセル</button>
       <button class="btn btn-primary" id="saveMemoBtn" type="button">保存</button>
     </div>
   </div>
 </div>
 
+<!-- テンプレ選択モーダル（内容一覧つき） -->
+<div class="modal-bg" id="tplModal">
+  <div class="sheet">
+    <strong id="tplModalTitle">テンプレートを選択</strong>
+    <div id="tplChoices" style="margin-top:8px"></div>
+    <div class="row-actions">
+      <button class="btn" id="cancelTplBtn" type="button">閉じる</button>
+    </div>
+  </div>
+</div>
+
 <script>
-const STORAGE_KEY = "attendance_pwa_v2";
+const STORAGE_KEY = "attendance_pwa_v3";
 const WEEKDAYS = ["日","月","火","水","木","金","土"];
+const PTO_LABEL = { none: "なし", am: "午前有給", pm: "午後有給", full: "一日有給" };
 
 const defaultState = () => ({
   year: new Date().getFullYear(),
@@ -294,21 +326,21 @@ const defaultState = () => ({
   records: {},
   pay: { baseSalary: 250000, otRate: 1800, weekendRate: 1500, otherAllowance: 0 },
   templates: [
-    { id: "t1", name: "通常", start: "09:00", end: "18:00", breakH: 1, pto: "none", memo: "" },
-    { id: "t2", name: "午前有", start: "13:00", end: "18:00", breakH: 0, pto: "am", memo: "午前有給" },
-    { id: "t3", name: "全休", start: "", end: "", breakH: 0, pto: "full", memo: "有給" }
+    { id: "t1", name: "通常勤務", start: "09:00", end: "18:00", breakH: 1, pto: "none", memo: "オフィス" },
+    { id: "t2", name: "午前有給", start: "13:00", end: "18:00", breakH: 0, pto: "am", memo: "午前有給" },
+    { id: "t3", name: "一日有給", start: "", end: "", breakH: 0, pto: "full", memo: "有給休暇" }
   ]
 });
 
 function loadState() {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem("attendance_pwa_v2") || "null");
     if (!raw) return defaultState();
     const base = defaultState();
     return {
       ...base, ...raw,
       pay: {
-        baseSalary: raw.pay?.baseSalary ?? (raw.pay?.baseHourly ? raw.pay.baseHourly * 160 : 250000),
+        baseSalary: raw.pay?.baseSalary ?? 250000,
         otRate: raw.pay?.otRate ?? 1800,
         weekendRate: raw.pay?.weekendRate ?? 1500,
         otherAllowance: raw.pay?.otherAllowance ?? 0
@@ -321,9 +353,27 @@ function loadState() {
 let state = loadState();
 function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
+/* iOS Safariのズーム残留を防止 */
+function resetZoom() {
+  const vp = document.querySelector('meta[name="viewport"]');
+  if (!vp) return;
+  vp.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover");
+  requestAnimationFrame(() => {
+    vp.setAttribute("content", "width=device-width, initial-scale=1.0, viewport-fit=cover");
+  });
+}
+document.addEventListener("focusout", () => {
+  setTimeout(() => {
+    if (document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+    resetZoom();
+    window.scrollTo(window.scrollX, window.scrollY);
+  }, 60);
+});
+
 const pad = n => String(n).padStart(2, "0");
 const dateKey = (y, m, d) => `${y}-${pad(m+1)}-${pad(d)}`;
 const yen = n => "¥" + Math.round(n || 0).toLocaleString("ja-JP");
+const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
 function calcDay(rec, dow) {
   const r = rec || {};
@@ -358,16 +408,23 @@ function renderSheet() {
     const dt = new Date(state.year, state.month, d);
     const dow = dt.getDay();
     const key = dateKey(state.year, state.month, d);
-    const r = state.records[key] || { start: "", end: "", breakH: 0, pto: "none", memo: "" };
+    const r = state.records[key] || { start: "", end: "", breakH: "", pto: "none", memo: "" };
     const c = calcDay(r, dow);
     sumWork += c.workH; sumOt += c.otH; sumWe += c.weekendH; sumPto += c.ptoDays;
 
     const cls = dow === 6 ? "sat" : dow === 0 ? "sun" : "";
+    const brkVal = (r.breakH === "" || r.breakH === undefined || r.breakH === null) ? "" : r.breakH;
+    const memoText = r.memo ? esc(r.memo) : "メモ";
+
     html += `<tr class="${cls}">
       <td>${d}(${WEEKDAYS[dow]})</td>
       <td><button class="time-btn" data-key="${key}" data-field="start" type="button">${r.start || "--:--"}</button></td>
       <td><button class="time-btn" data-key="${key}" data-field="end" type="button">${r.end || "--:--"}</button></td>
-      <td><input class="num-in" type="number" min="0" max="12" step="0.5" data-key="${key}" data-field="breakH" value="${r.breakH ?? 0}"></td>
+      <td>
+        <div class="break-wrap">
+          <input class="break-in" type="number" inputmode="decimal" min="0" max="12" step="0.5" placeholder="0" data-key="${key}" data-field="breakH" value="${brkVal}">
+        </div>
+      </td>
       <td>${c.otH > 0 ? c.otH.toFixed(1) : "0"}</td>
       <td>
         <select class="pto-sel" data-key="${key}" data-field="pto">
@@ -377,8 +434,8 @@ function renderSheet() {
           <option value="full" ${r.pto==="full"?"selected":""}>一日</option>
         </select>
       </td>
-      <td><button class="memo-btn ${r.memo?"has-memo":""}" data-memo-key="${key}" type="button">${r.memo ? "済" : "記"}</button></td>
-      <td><button class="tpl-mini" data-tpl-key="${key}" type="button">型</button></td>
+      <td><button class="memo-cell-btn ${r.memo?"":"empty"}" data-memo-key="${key}" type="button">${memoText}</button></td>
+      <td><button class="tpl-btn" data-tpl-key="${key}" type="button">テンプレ</button></td>
     </tr>`;
   }
   tbody.innerHTML = html;
@@ -422,8 +479,13 @@ function renderPay() {
 function renderTemplates() {
   const el = document.getElementById("tplList");
   el.innerHTML = state.templates.map(t => `
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #e6eff6">
-      <div><strong>${t.name}</strong> <span style="color:var(--muted)">${t.start||"--:--"}〜${t.end||"--:--"} / 休${t.breakH}h / 有給:${t.pto}</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #e6eff6;gap:8px">
+      <div>
+        <strong>${esc(t.name)}</strong>
+        <div style="color:var(--muted);font-size:11px">
+          ${t.start||"--:--"}〜${t.end||"--:--"} / 休憩 ${t.breakH || 0}h / 有給: ${PTO_LABEL[t.pto] || "なし"}${t.memo ? " / メモ: " + esc(t.memo) : ""}
+        </div>
+      </div>
       <button class="btn" data-del-tpl="${t.id}" type="button">削除</button>
     </div>
   `).join("");
@@ -481,31 +543,16 @@ document.getElementById("cancelTimeBtn").addEventListener("click", () => {
   document.getElementById("timeModal").classList.remove("open");
 });
 
-/* メモ＆テンプレ適用モーダル */
+/* メモ編集モーダル */
 let memoKey = null;
-function openMemoModal(key, tplMode = false) {
+function openMemoModal(key) {
   memoKey = key;
   const r = state.records[key] || {};
-  document.getElementById("memoModalTitle").textContent = tplMode ? `${key} テンプレ適用` : `${key} メモ`;
+  document.getElementById("memoModalTitle").textContent = `${key} メモ編集`;
   document.getElementById("memoInput").value = r.memo || "";
-  document.getElementById("memoTplChoices").innerHTML = state.templates.map(t =>
-    `<button class="btn" data-apply-tpl="${t.id}" type="button">${t.name}</button>`
-  ).join("");
   document.getElementById("memoModal").classList.add("open");
+  setTimeout(() => document.getElementById("memoInput").focus(), 50);
 }
-document.getElementById("memoTplChoices").addEventListener("click", e => {
-  const btn = e.target.closest("[data-apply-tpl]");
-  if (!btn || !memoKey) return;
-  const t = state.templates.find(x => x.id === btn.dataset.applyTpl);
-  if (!t) return;
-  state.records[memoKey] = {
-    start: t.start, end: t.end, breakH: t.breakH, pto: t.pto,
-    memo: document.getElementById("memoInput").value || t.memo || ""
-  };
-  saveState();
-  document.getElementById("memoModal").classList.remove("open");
-  renderSheet();
-});
 document.getElementById("saveMemoBtn").addEventListener("click", () => {
   if (!memoKey) return;
   state.records[memoKey] = { ...(state.records[memoKey] || {}), memo: document.getElementById("memoInput").value };
@@ -515,6 +562,41 @@ document.getElementById("saveMemoBtn").addEventListener("click", () => {
 });
 document.getElementById("cancelMemoBtn").addEventListener("click", () => {
   document.getElementById("memoModal").classList.remove("open");
+});
+
+/* テンプレ選択モーダル（内容一覧表示） */
+let tplTargetKey = null;
+function openTplModal(key) {
+  tplTargetKey = key;
+  document.getElementById("tplModalTitle").textContent = `${key} に適用するテンプレート`;
+  document.getElementById("tplChoices").innerHTML = state.templates.map(t => `
+    <button class="tpl-choice" data-apply-tpl="${t.id}" type="button">
+      <div class="t-title">${esc(t.name)}</div>
+      <div class="t-detail">
+        出勤 ${t.start || "--:--"} / 退勤 ${t.end || "--:--"} / 休憩 ${t.breakH || 0}h / 有給 ${PTO_LABEL[t.pto] || "なし"}${t.memo ? " / メモ: " + esc(t.memo) : ""}
+      </div>
+    </button>
+  `).join("");
+  document.getElementById("tplModal").classList.add("open");
+}
+document.getElementById("tplChoices").addEventListener("click", e => {
+  const btn = e.target.closest("[data-apply-tpl]");
+  if (!btn || !tplTargetKey) return;
+  const t = state.templates.find(x => x.id === btn.dataset.applyTpl);
+  if (!t) return;
+  state.records[tplTargetKey] = {
+    start: t.start || "",
+    end: t.end || "",
+    breakH: t.breakH ?? "",
+    pto: t.pto || "none",
+    memo: t.memo || ""
+  };
+  saveState();
+  document.getElementById("tplModal").classList.remove("open");
+  renderSheet();
+});
+document.getElementById("cancelTplBtn").addEventListener("click", () => {
+  document.getElementById("tplModal").classList.remove("open");
 });
 
 /* イベント委譲 */
@@ -530,16 +612,17 @@ document.getElementById("sheetBody").addEventListener("click", e => {
     return;
   }
   const mBtn = e.target.closest("[data-memo-key]");
-  if (mBtn) return openMemoModal(mBtn.dataset.memoKey, false);
+  if (mBtn) return openMemoModal(mBtn.dataset.memoKey);
   const tplBtn = e.target.closest("[data-tpl-key]");
-  if (tplBtn) return openMemoModal(tplBtn.dataset.tplKey, true);
+  if (tplBtn) return openTplModal(tplBtn.dataset.tplKey);
 });
 
 document.getElementById("sheetBody").addEventListener("change", e => {
   const el = e.target.closest("[data-key]");
   if (!el) return;
   const { key, field } = el.dataset;
-  const val = field === "breakH" ? Number(el.value || 0) : el.value;
+  let val = el.value;
+  if (field === "breakH") val = val === "" ? "" : Number(val);
   state.records[key] = { ...(state.records[key] || {}), [field]: val };
   saveState(); renderSheet();
 });
@@ -580,10 +663,11 @@ document.getElementById("tplEndBtn").addEventListener("click", () => {
 });
 document.getElementById("addTplBtn").addEventListener("click", () => {
   const name = document.getElementById("tplName").value.trim() || "パターン";
+  const brkRaw = document.getElementById("tplBreak").value;
   state.templates.push({
     id: "t" + Date.now(), name,
     start: tplDraftStart, end: tplDraftEnd,
-    breakH: Number(document.getElementById("tplBreak").value || 0),
+    breakH: brkRaw === "" ? "" : Number(brkRaw),
     pto: document.getElementById("tplPto").value,
     memo: document.getElementById("tplMemo").value.trim()
   });
