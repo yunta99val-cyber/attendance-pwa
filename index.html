@@ -440,4 +440,286 @@ function renderSheet() {
         </select>
       </td>
       <td><button class="memo-cell-btn ${r.memo?"":"empty"}" data-memo-key="${key}" type="button">${memoText}</button></td>
-      <td><button class="tpl-btn" data-tpl-key
+      <td><button class="tpl-btn" data-tpl-key="${key}" type="button">テンプレ</button></td>
+    </tr>`;
+  }
+  tbody.innerHTML = html;
+
+  document.getElementById("kpiWork").textContent = sumWork.toFixed(1) + "h";
+  document.getElementById("kpiOt").textContent = sumOt.toFixed(1) + "h";
+  document.getElementById("kpiWe").textContent = sumWe.toFixed(1) + "h";
+  document.getElementById("kpiPto").textContent = sumPto.toFixed(1) + "d";
+}
+
+function renderPay() {
+  const p = state.pay;
+  document.getElementById("baseSalary").value = p.baseSalary;
+  document.getElementById("otRate").value = p.otRate;
+  document.getElementById("weekendRate").value = p.weekendRate;
+  document.getElementById("otherAllowance").value = p.otherAllowance;
+
+  const daysInMonth = new Date(state.year, state.month + 1, 0).getDate();
+  let sumWork = 0, sumOt = 0, sumWe = 0, sumPto = 0;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dow = new Date(state.year, state.month, d).getDay();
+    const c = calcDay(state.records[dateKey(state.year, state.month, d)], dow);
+    sumWork += c.workH; sumOt += c.otH; sumWe += c.weekendH; sumPto += c.ptoDays;
+  }
+
+  const otPay = sumOt * Number(p.otRate || 0);
+  const wePay = sumWe * Number(p.weekendRate || 0);
+  const allowPay = Number(p.otherAllowance || 0);
+  const basePay = Number(p.baseSalary || 0);
+  const total = basePay + otPay + wePay + allowPay;
+
+  document.getElementById("payBase").textContent = yen(basePay);
+  document.getElementById("payAllow").textContent = yen(allowPay);
+  document.getElementById("payOt").textContent = yen(otPay);
+  document.getElementById("payWe").textContent = yen(wePay);
+  document.getElementById("payTotal").textContent = yen(total);
+  document.getElementById("paySummaryText").textContent =
+    `実働 ${sumWork.toFixed(1)}h / 残業 ${sumOt.toFixed(1)}h / 土日 ${sumWe.toFixed(1)}h / 有給 ${sumPto.toFixed(1)}日`;
+}
+
+function renderTemplates() {
+  const el = document.getElementById("tplList");
+  el.innerHTML = state.templates.map(t => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #e6eff6;gap:8px">
+      <div>
+        <strong>${esc(t.name)}</strong>
+        <div style="color:var(--muted);font-size:11px">
+          ${t.start||"--:--"}〜${t.end||"--:--"} / 休憩 ${t.breakH || 0}h / 有給: ${PTO_LABEL[t.pto] || "なし"}${t.memo ? " / メモ: " + esc(t.memo) : ""}
+        </div>
+      </div>
+      <button class="btn" data-del-tpl="${t.id}" type="button">削除</button>
+    </div>
+  `).join("");
+}
+
+/* スクロール時間ピッカー（初期値 12:00） */
+let timeTarget = null;
+let pickedH = 12, pickedM = 0;
+let tplDraftStart = "12:00", tplDraftEnd = "12:00";
+
+function buildWheels() {
+  const hw = document.getElementById("hourWheel");
+  const mw = document.getElementById("minWheel");
+  hw.innerHTML = Array.from({length:24}, (_,h)=>`<div data-h="${h}">${pad(h)}</div>`).join("");
+  mw.innerHTML = Array.from({length:12}, (_,i)=>{const m=i*5;return `<div data-m="${m}">${pad(m)}</div>`;}).join("");
+}
+buildWheels();
+
+function openTimePicker(initialVal, onSave) {
+  timeTarget = onSave;
+  const [h, m] = (initialVal && initialVal.includes(":")) ? initialVal.split(":").map(Number) : [12, 0];
+  pickedH = Number.isFinite(h) ? h : 12;
+  pickedM = Number.isFinite(m) ? (Math.round(m / 5) * 5) % 60 : 0;
+
+  const hw = document.getElementById("hourWheel");
+  const mw = document.getElementById("minWheel");
+  hw.querySelectorAll("div").forEach(d => d.classList.toggle("sel", Number(d.dataset.h) === pickedH));
+  mw.querySelectorAll("div").forEach(d => d.classList.toggle("sel", Number(d.dataset.m) === pickedM));
+  document.getElementById("timeModal").classList.add("open");
+  hw.scrollTop = Math.max(0, (pickedH - 1) * 36);
+  mw.scrollTop = Math.max(0, (pickedM / 5 - 1) * 36);
+}
+
+document.getElementById("hourWheel").addEventListener("click", e => {
+  const d = e.target.closest("div[data-h]");
+  if (!d) return;
+  pickedH = Number(d.dataset.h);
+  document.querySelectorAll("#hourWheel div").forEach(x => x.classList.toggle("sel", x === d));
+});
+document.getElementById("minWheel").addEventListener("click", e => {
+  const d = e.target.closest("div[data-m]");
+  if (!d) return;
+  pickedM = Number(d.dataset.m);
+  document.querySelectorAll("#minWheel div").forEach(x => x.classList.toggle("sel", x === d));
+});
+document.getElementById("saveTimeBtn").addEventListener("click", () => {
+  if (timeTarget) timeTarget(`${pad(pickedH)}:${pad(pickedM)}`);
+  document.getElementById("timeModal").classList.remove("open");
+});
+document.getElementById("clearTimeBtn").addEventListener("click", () => {
+  if (timeTarget) timeTarget("");
+  document.getElementById("timeModal").classList.remove("open");
+});
+document.getElementById("cancelTimeBtn").addEventListener("click", () => {
+  document.getElementById("timeModal").classList.remove("open");
+});
+
+/* メモ編集モーダル */
+let memoKey = null;
+function openMemoModal(key) {
+  memoKey = key;
+  const r = state.records[key] || {};
+  document.getElementById("memoModalTitle").textContent = `${key} メモ編集`;
+  document.getElementById("memoInput").value = r.memo || "";
+  document.getElementById("memoModal").classList.add("open");
+  setTimeout(() => document.getElementById("memoInput").focus(), 50);
+}
+document.getElementById("saveMemoBtn").addEventListener("click", () => {
+  if (!memoKey) return;
+  state.records[memoKey] = { ...(state.records[memoKey] || {}), memo: document.getElementById("memoInput").value };
+  saveState();
+  document.getElementById("memoModal").classList.remove("open");
+  renderSheet();
+});
+document.getElementById("cancelMemoBtn").addEventListener("click", () => {
+  document.getElementById("memoModal").classList.remove("open");
+});
+
+/* テンプレ選択モーダル（内容一覧表示） */
+let tplTargetKey = null;
+function openTplModal(key) {
+  tplTargetKey = key;
+  document.getElementById("tplModalTitle").textContent = `${key} に適用するテンプレート`;
+  document.getElementById("tplChoices").innerHTML = state.templates.map(t => `
+    <button class="tpl-choice" data-apply-tpl="${t.id}" type="button">
+      <div class="t-title">${esc(t.name)}</div>
+      <div class="t-detail">
+        出勤 ${t.start || "--:--"} / 退勤 ${t.end || "--:--"} / 休憩 ${t.breakH || 0}h / 有給 ${PTO_LABEL[t.pto] || "なし"}${t.memo ? " / メモ: " + esc(t.memo) : ""}
+      </div>
+    </button>
+  `).join("");
+  document.getElementById("tplModal").classList.add("open");
+}
+document.getElementById("tplChoices").addEventListener("click", e => {
+  const btn = e.target.closest("[data-apply-tpl]");
+  if (!btn || !tplTargetKey) return;
+  const t = state.templates.find(x => x.id === btn.dataset.applyTpl);
+  if (!t) return;
+  state.records[tplTargetKey] = {
+    start: t.start || "",
+    end: t.end || "",
+    breakH: t.breakH ?? "",
+    pto: t.pto || "none",
+    memo: t.memo || ""
+  };
+  saveState();
+  document.getElementById("tplModal").classList.remove("open");
+  renderSheet();
+});
+document.getElementById("cancelTplBtn").addEventListener("click", () => {
+  document.getElementById("tplModal").classList.remove("open");
+});
+
+/* イベント委譲 */
+document.getElementById("sheetBody").addEventListener("click", e => {
+  const tBtn = e.target.closest(".time-btn");
+  if (tBtn) {
+    const { key, field } = tBtn.dataset;
+    const cur = state.records[key]?.[field] || "12:00";
+    openTimePicker(cur, val => {
+      state.records[key] = { ...(state.records[key] || {}), [field]: val };
+      saveState(); renderSheet();
+    });
+    return;
+  }
+  const mBtn = e.target.closest("[data-memo-key]");
+  if (mBtn) return openMemoModal(mBtn.dataset.memoKey);
+  const tplBtn = e.target.closest("[data-tpl-key]");
+  if (tplBtn) return openTplModal(tplBtn.dataset.tplKey);
+});
+
+document.getElementById("sheetBody").addEventListener("change", e => {
+  const el = e.target.closest("[data-key]");
+  if (!el) return;
+  const { key, field } = el.dataset;
+  let val = el.value;
+  if (field === "breakH") val = val === "" ? "" : Number(val);
+  state.records[key] = { ...(state.records[key] || {}), [field]: val };
+  saveState(); renderSheet();
+});
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+    const tab = btn.dataset.tab;
+    document.getElementById("tab-sheet").style.display = tab === "sheet" ? "" : "none";
+    document.getElementById("tab-pay").style.display = tab === "pay" ? "" : "none";
+    document.getElementById("tab-tpl").style.display = tab === "tpl" ? "" : "none";
+    if (tab === "pay") renderPay();
+    if (tab === "tpl") renderTemplates();
+  });
+});
+
+document.getElementById("prevMonth").addEventListener("click", () => {
+  if (state.month === 0) { state.year--; state.month = 11; } else state.month--;
+  saveState(); renderSheet(); renderPay();
+});
+document.getElementById("nextMonth").addEventListener("click", () => {
+  if (state.month === 11) { state.year++; state.month = 0; } else state.month++;
+  saveState(); renderSheet(); renderPay();
+});
+
+["baseSalary","otRate","weekendRate","otherAllowance"].forEach(id => {
+  document.getElementById(id).addEventListener("input", e => {
+    state.pay[id] = Number(e.target.value || 0);
+    saveState(); renderPay();
+  });
+});
+
+document.getElementById("tplStartBtn").addEventListener("click", () => {
+  openTimePicker(tplDraftStart, v => { tplDraftStart = v || "12:00"; document.getElementById("tplStartBtn").textContent = tplDraftStart; });
+});
+document.getElementById("tplEndBtn").addEventListener("click", () => {
+  openTimePicker(tplDraftEnd, v => { tplDraftEnd = v || "12:00"; document.getElementById("tplEndBtn").textContent = tplDraftEnd; });
+});
+document.getElementById("addTplBtn").addEventListener("click", () => {
+  const name = document.getElementById("tplName").value.trim() || "パターン";
+  const brkRaw = document.getElementById("tplBreak").value;
+  state.templates.push({
+    id: "t" + Date.now(), name,
+    start: tplDraftStart, end: tplDraftEnd,
+    breakH: brkRaw === "" ? "" : Number(brkRaw),
+    pto: document.getElementById("tplPto").value,
+    memo: document.getElementById("tplMemo").value.trim()
+  });
+  saveState(); renderTemplates();
+});
+document.getElementById("tplList").addEventListener("click", e => {
+  const btn = e.target.closest("[data-del-tpl]");
+  if (!btn) return;
+  state.templates = state.templates.filter(t => t.id !== btn.dataset.delTpl);
+  saveState(); renderTemplates();
+});
+
+function downloadBlob(name, content, type) {
+  const blob = new Blob([content], { type });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+document.getElementById("exportJson").addEventListener("click", () => {
+  downloadBlob(`attendance_${state.year}_${pad(state.month+1)}.json`, JSON.stringify(state, null, 2), "application/json");
+});
+document.getElementById("importJsonBtn").addEventListener("click", () => document.getElementById("importJsonFile").click());
+document.getElementById("importJsonFile").addEventListener("change", async e => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  try {
+    const parsed = JSON.parse(await f.text());
+    state = { ...defaultState(), ...parsed };
+    saveState(); renderSheet(); renderPay(); renderTemplates();
+  } catch { alert("JSONの読み込みに失敗しました"); }
+});
+document.getElementById("exportCsv").addEventListener("click", () => {
+  const days = new Date(state.year, state.month + 1, 0).getDate();
+  const rows = ["日付,曜日,出勤,退勤,休憩,残業,有給,メモ"];
+  for (let d = 1; d <= days; d++) {
+    const dow = new Date(state.year, state.month, d).getDay();
+    const k = dateKey(state.year, state.month, d);
+    const r = state.records[k] || {};
+    const c = calcDay(r, dow);
+    rows.push(`${k},${WEEKDAYS[dow]},${r.start||""},${r.end||""},${r.breakH||0},${c.otH.toFixed(1)},${r.pto||"none"},"${(r.memo||"").replace(/"/g,'""')}"`);
+  }
+  downloadBlob(`attendance_${state.year}_${pad(state.month+1)}.csv`, "\uFEFF" + rows.join("\n"), "text/csv;charset=utf-8");
+});
+
+renderSheet();
+</script>
+</body>
+</html>
