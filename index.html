@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0E7490" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="勤怠記録" />
+  <title>勤怠記録・給与計算 PWA</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ivory: '#F9F8F4',
+            cyanMain: '#0891B2',
+            cyanDark: '#0E7490',
+            cyanSoft: '#ECFEFF',
+            blueMain: '#2563EB',
+            blueSoft: '#EFF6FF',
+            roseSoft: '#FFF1F2',
+          },
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
+      background-color: #F9F8F4;
+      color: #1E293B;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* iOS Safe Area support */
+    .pt-safe {
+      padding-top: max(0.35rem, env(safe-area-inset-top));
+    }
+    .pb-safe {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+
+    /* Fixed table layout: ZERO horizontal scroll on 375px iPhone */
+    table.attendance-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+
+    /* Strict compact cell & input styling for iOS Safari */
+    .compact-input,
+    .compact-select {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      height: 26px;
+      padding: 0 2px;
+      font-size: 10px;
+      line-height: 26px;
+      border-radius: 4px;
+      border: 1px solid #CBD5E1;
+      background-color: #FFFFFF;
+      color: #0F172A;
+      -webkit-appearance: none;
+      appearance: none;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    /* Force iOS Safari time input to stay inside tight column */
+    input[type="time"].compact-input {
+      padding: 0 1px;
+      letter-spacing: -0.04em;
+    }
+    input[type="time"].compact-input::-webkit-date-and-time-value {
+      text-align: center;
+      min-height: 24px;
+      line-height: 24px;
+      margin: 0;
+      padding: 0;
+    }
+    input[type="time"].compact-input::-webkit-datetime-edit {
+      padding: 0;
+    }
+    input[type="time"].compact-input::-webkit-datetime-edit-fields-wrapper {
+      padding: 0;
+    }
+    input[type="time"].compact-input::-webkit-calendar-picker-indicator {
+      display: none;
+      -webkit-appearance: none;
+    }
+
+    /* Hide spin buttons on number inputs */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    .compact-input:focus,
+    .compact-select:focus {
+      border-color: #0891B2;
+      box-shadow: 0 0 0 1px #0891B2;
+    }
+
+    .compact-input:disabled {
+      background-color: #F1F5F9;
+      color: #94A3B8;
+      border-color: #E2E8F0;
+    }
+
+    .compact-select {
+      padding: 0 1px;
+      text-align: center;
+      text-align-last: center;
+    }
+
+    .tab-panel {
+      animation: fadeIn 0.15s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(2px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 hidden px-3 py-1.5 rounded-full bg-slate-900/90 text-white text-xs font-medium shadow-lg whitespace-nowrap">
+    <span id="toast-message">保存しました</span>
+  </div>
+
+  <!-- Compact Sticky Header -->
+  <header class="sticky top-0 z-30 bg-cyanDark text-white shadow-sm pt-safe">
+    <div class="w-full max-w-2xl mx-auto px-2 pb-1.5">
+      <!-- Row 1: Month Switcher + Mini Summary + Quick Tabs -->
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex items-center bg-white/15 rounded-full p-0.5 shrink-0">
+          <button id="prev-month-btn" type="button" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-white/20 active:bg-white/30" aria-label="前月">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <span id="current-month-label" class="px-1.5 text-xs font-bold tabular-nums whitespace-nowrap">2026年12月</span>
+          <button id="next-month-btn" type="button" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-white/20 active:bg-white/30" aria-label="翌月">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Compact Navigation Tabs -->
+        <nav class="flex items-center gap-0.5 bg-black/20 p-0.5 rounded-lg" role="tablist">
+          <button data-tab="sheet" class="nav-tab px-2.5 py-1 rounded-md text-[11px] font-semibold transition bg-white text-cyanDark shadow-sm">勤怠</button>
+          <button data-tab="summary" class="nav-tab px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-cyan-50 hover:bg-white/10">給料</button>
+          <button data-tab="templates" class="nav-tab px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-cyan-50 hover:bg-white/10">テンプレ</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-2xl mx-auto px-1 pt-1.5 pb-safe">
+
+    <!-- ==================== TAB 1: 勤怠表 ==================== -->
+    <section id="tab-sheet" class="tab-panel space-y-1.5">
+      <!-- Ultra-Compact Summary & Actions Bar -->
+      <div class="flex items-center justify-between gap-1 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] shadow-xs">
+        <div class="flex items-center gap-2 tabular-nums">
+          <span>出勤 <strong id="mini-work-days" class="text-blueMain text-[11px]">0</strong>日</span>
+          <span>残業 <strong id="mini-overtime-hours" class="text-cyanDark text-[11px]">0.0</strong>h</span>
+          <span>有給 <strong id="mini-paid-leave" class="text-emerald-700 text-[11px]">0.0</strong>日</span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="export-csv-btn" type="button" class="px-1.5 py-0.5 rounded bg-cyanSoft text-cyanDark border border-cyanMain/30 font-semibold active:bg-cyan-100">CSV</button>
+          <button id="export-json-quick-btn" type="button" class="px-1.5 py-0.5 rounded bg-blueSoft text-blueMain border border-blueMain/20 font-semibold active:bg-blue-100">JSON</button>
+          <button id="clear-month-btn" type="button" class="px-1.5 py-0.5 rounded bg-roseSoft text-rose-600 border border-rose-200 font-semibold active:bg-rose-100">消去</button>
+        </div>
+      </div>
+
+      <!-- Zero-Horizontal-Scroll Fixed Table -->
+      <div class="bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden">
+        <table class="attendance-table">
+          <colgroup>
+            <col style="width: 11%;" /> <!-- 日/曜 -->
+            <col style="width: 16%;" /> <!-- 出勤 -->
+            <col style="width: 16%;" /> <!-- 退勤 -->
+            <col style="width: 10%;" /> <!-- 休憩 -->
+            <col style="width: 10%;" /> <!-- 残業 -->
+            <col style="width: 14%;" /> <!-- 有給 -->
+            <col style="width: 23%;" /> <!-- メモ/操作 -->
+          </colgroup>
+          <thead>
+            <tr class="bg-slate-100 border-b border-slate-200 text-[10px] font-bold text-slate-600">
+              <th class="py-1.5 px-0.5 text-center">日/曜</th>
+              <th class="py-1.5 px-0.5 text-center">出勤</th>
+              <th class="py-1.5 px-0.5 text-center">退勤</th>
+              <th class="py-1.5 px-0.5 text-center">休憩</th>
+              <th class="py-1.5 px-0.5 text-center text-cyanDark">残業</th>
+              <th class="py-1.5 px-0.5 text-center">有給</th>
+              <th class="py-1.5 px-0.5 text-center">メモ・T</th>
+            </tr>
+          </thead>
+          <tbody id="attendance-tbody" class="divide-y divide-slate-100">
+            <!-- Rows injected by JS -->
+          </tbody>
+        </table>
+      </div>
+      <p class="text-[10px] text-slate-500 px-1 text-center">
+        ※ 残業は基本8h超を自動計算（日跨ぎ対応）。右の「T」でテンプレ・メモ編集。
+      </p>
+    </section>
+
+    <!-- ==================== TAB 2: 給料・集計 ==================== -->
+    <section id="tab-summary" class="tab-panel hidden space-y-2.5 px-1">
+      <!-- Total Pay Card -->
+      <div class="bg-gradient-to-br from-cyanDark to-blueMain text-white rounded-xl p-4 shadow-sm">
+        <p class="text-[11px] text-cyan-100 font-medium" id="summary-month-title">2026年12月 支給見込額</p>
+        <div class="flex items-baseline gap-1.5 mt-0.5">
+          <span class="text-3xl font-bold tabular-nums tracking-tight" id="salary-total">¥0</span>
+          <span class="text-[10px] text-cyan-100/80">概算・控除前</span>
+        </div>
+
+        <div class="mt-3 pt-2.5 border-t border-white/20 grid grid-cols-2 gap-2 text-xs">
+          <div class="bg-white/10 rounded-lg px-2.5 py-1.5">
+            <p class="text-[10px] text-cyan-100">平日基本給</p>
+            <p class="font-bold tabular-nums" id="pay-weekday-base">¥0</p>
+          </div>
+          <div class="bg-white/10 rounded-lg px-2.5 py-1.5">
+            <p class="text-[10px] text-cyan-100">平日残業代</p>
+            <p class="font-bold tabular-nums text-cyan-200" id="pay-weekday-ot">¥0</p>
+          </div>
+          <div class="bg-white/10 rounded-lg px-2.5 py-1.5">
+            <p class="text-[10px] text-cyan-100">土日勤務給（割増込）</p>
+            <p class="font-bold tabular-nums text-amber-200" id="pay-weekend-total">¥0</p>
+          </div>
+          <div class="bg-white/10 rounded-lg px-2.5 py-1.5">
+            <p class="text-[10px] text-cyan-100">有給手当</p>
+            <p class="font-bold tabular-nums text-emerald-200" id="pay-paid-leave">¥0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hours Breakdown Card -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+        <h2 class="text-xs font-bold text-slate-700 mb-2">勤務時間・日数内訳</h2>
+        <div class="grid grid-cols-3 gap-1.5 mb-2.5 text-center">
+          <div class="bg-ivory rounded-lg py-2 border border-slate-200/70">
+            <p class="text-[10px] text-slate-500">出勤日数</p>
+            <p class="text-base font-bold text-slate-800 tabular-nums" id="sum-work-days">0日</p>
+          </div>
+          <div class="bg-ivory rounded-lg py-2 border border-slate-200/70">
+            <p class="text-[10px] text-slate-500">総実働</p>
+            <p class="text-base font-bold text-slate-800 tabular-nums" id="sum-total-hours">0.0h</p>
+          </div>
+          <div class="bg-cyanSoft rounded-lg py-2 border border-cyanMain/25">
+            <p class="text-[10px] text-cyanDark">総残業</p>
+            <p class="text-base font-bold text-cyanDark tabular-nums" id="sum-overtime-hours">0.0h</p>
+          </div>
+        </div>
+
+        <table class="w-full text-[11px] border-collapse tabular-nums">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 text-left">
+              <th class="py-1 font-medium">区分</th>
+              <th class="py-1 font-medium text-right">実働</th>
+              <th class="py-1 font-medium text-right">通常(≦8h)</th>
+              <th class="py-1 font-medium text-right">残業(&gt;8h)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr>
+              <td class="py-1.5 font-medium text-slate-700">平日</td>
+              <td class="py-1.5 text-right" id="sum-weekday-total">0.00h</td>
+              <td class="py-1.5 text-right" id="sum-weekday-regular">0.00h</td>
+              <td class="py-1.5 text-right text-cyanDark font-semibold" id="sum-weekday-overtime">0.00h</td>
+            </tr>
+            <tr>
+              <td class="py-1.5 font-medium text-blueMain">土日</td>
+              <td class="py-1.5 text-right" id="sum-weekend-total">0.00h</td>
+              <td class="py-1.5 text-right" id="sum-weekend-regular">0.00h</td>
+              <td class="py-1.5 text-right text-cyanDark font-semibold" id="sum-weekend-overtime">0.00h</td>
+            </tr>
+            <tr class="bg-emerald-50/70">
+              <td class="py-1.5 font-medium text-emerald-800">有給</td>
+              <td class="py-1.5 text-right font-bold text-emerald-800" id="sum-leave-hours">0.00h</td>
+              <td class="py-1.5 text-right text-emerald-700" colspan="2" id="sum-leave-days">0.0日 (1日0 / 半日0)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Salary Parameters Card -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs space-y-2.5">
+        <h2 class="text-xs font-bold text-slate-700">給与計算パラメータ（自動保存）</h2>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label for="setting-hourly-wage" class="block text-[10px] text-slate-500 mb-0.5">基本時給(円)</label>
+            <input id="setting-hourly-wage" type="number" min="0" step="10" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold text-slate-800 tabular-nums focus:outline-none focus:border-cyanMain" />
+          </div>
+          <div>
+            <label for="setting-overtime-rate" class="block text-[10px] text-slate-500 mb-0.5">残業割増率</label>
+            <input id="setting-overtime-rate" type="number" min="1" step="0.05" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold text-slate-800 tabular-nums focus:outline-none focus:border-cyanMain" />
+          </div>
+          <div>
+            <label for="setting-weekend-rate" class="block text-[10px] text-slate-500 mb-0.5">土日割増率</label>
+            <input id="setting-weekend-rate" type="number" min="1" step="0.05" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold text-slate-800 tabular-nums focus:outline-none focus:border-cyanMain" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <div>
+            <p class="text-xs font-medium text-slate-700">有給を給料に含める（1日=8h / 半日=4h）</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input id="setting-include-leave" type="checkbox" class="sr-only peer" />
+            <div class="w-10 h-5 bg-slate-300 rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyanMain"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Backup Card -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+        <h2 class="text-xs font-bold text-slate-700 mb-1.5">データバックアップ・復元</h2>
+        <div class="flex gap-2">
+          <button id="export-json-btn" type="button" class="flex-1 py-2 rounded-lg bg-cyanDark text-white text-xs font-semibold active:bg-cyan-900">JSON保存</button>
+          <label class="flex-1 py-2 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold text-center cursor-pointer active:bg-slate-200">
+            JSON復元
+            <input id="import-json-input" type="file" accept="application/json,.json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: テンプレート管理 ==================== -->
+    <section id="tab-templates" class="tab-panel hidden space-y-2.5 px-1">
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+        <h2 class="text-xs font-bold text-slate-700 mb-2" id="template-form-title">テンプレートを追加</h2>
+        <form id="template-form" class="space-y-2">
+          <input type="hidden" id="tpl-id" value="" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="tpl-name" type="text" required placeholder="名前（例：通常）" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:outline-none focus:border-cyanMain" />
+            <input id="tpl-memo" type="text" placeholder="メモ（任意）" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:outline-none focus:border-cyanMain" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-500">出勤</label>
+              <input id="tpl-start" type="time" required class="w-full rounded-lg border border-slate-300 px-1.5 py-1.5 text-xs focus:outline-none focus:border-cyanMain" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-500">退勤</label>
+              <input id="tpl-end" type="time" required class="w-full rounded-lg border border-slate-300 px-1.5 py-1.5 text-xs focus:outline-none focus:border-cyanMain" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-500">休憩(h)</label>
+              <input id="tpl-break" type="number" step="0.25" min="0" max="12" value="1" required class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs focus:outline-none focus:border-cyanMain" />
+            </div>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-cyanDark text-white text-xs font-semibold">保存</button>
+            <button id="tpl-cancel-edit" type="button" class="hidden px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold">キャンセル</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="template-list" class="space-y-2">
+        <!-- Cards injected by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Sheet Modal: Row Edit (Memo & Template Apply) -->
+  <div id="row-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden pb-safe">
+      <div class="bg-cyanDark text-white px-4 py-2.5 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-bold" id="modal-target-date">2026年12月1日 (火)</p>
+          <p class="text-[10px] text-cyan-100">テンプレート適用・メモ編集</p>
+        </div>
+        <button id="close-modal-btn" type="button" class="p-1 rounded-lg hover:bg-white/20">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-3.5 space-y-3 max-h-[70vh] overflow-y-auto">
+        <!-- Memo Editor -->
+        <div>
+          <label for="modal-memo-input" class="block text-[11px] font-bold text-slate-600 mb-1">メモ</label>
+          <div class="flex gap-1.5">
+            <input id="modal-memo-input" type="text" placeholder="作業内容・在宅・備考など" class="flex-1 rounded-lg border border-slate-300 px-2.5 py-2 text-xs focus:outline-none focus:border-cyanMain" />
+            <button id="modal-save-memo-btn" type="button" class="px-3 py-2 rounded-lg bg-cyanDark text-white text-xs font-semibold shrink-0">保存</button>
+          </div>
+        </div>
+
+        <!-- Template Quick Apply -->
+        <div>
+          <p class="text-[11px] font-bold text-slate-600 mb-1.5">テンプレートをワンタップ適用</p>
+          <div id="modal-template-options" class="grid grid-cols-1 gap-1.5">
+            <!-- Options injected by JS -->
+          </div>
+        </div>
+
+        <!-- Clear Row -->
+        <div class="pt-2 border-t border-slate-100 flex justify-between items-center">
+          <button id="modal-clear-row-btn" type="button" class="text-xs font-semibold text-rose-600 px-2 py-1">この日の入力をクリア</button>
+          <button id="modal-close-footer-btn" type="button" class="px-4 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-semibold">閉じる</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-2xl shadow-xl p-4 space-y-3">
+      <h3 class="text-sm font-bold text-slate-800" id="confirm-title">確認</h3>
+      <p class="text-xs text-slate-600" id="confirm-message"></p>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-cancel-btn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">キャンセル</button>
+        <button id="confirm-ok-btn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold">削除</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Dynamic Manifest Injection (Single-File PWA)
+    // =========================================================================
+    (function injectManifest() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0E7490"/><circle cx="96" cy="96" r="56" fill="none" stroke="#ECFEFF" stroke-width="14"/><path d="M96 62v34l24 18" fill="none" stroke="#F9F8F4" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+      const manifest = {
+        name: '勤怠記録・給与計算',
+        short_name: '勤怠記録',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#F9F8F4',
+        theme_color: '#0E7490',
+        icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
+      };
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+      document.head.appendChild(link);
+      const appleIcon = document.createElement('link');
+      appleIcon.rel = 'apple-touch-icon';
+      appleIcon.href = iconUrl;
+      document.head.appendChild(appleIcon);
+    })();
+
+    // =========================================================================
+    // State & Storage
+    // =========================================================================
+    const STORAGE_KEYS = {
+      RECORDS: 'attendance_pwa_records_v1',
+      TEMPLATES: 'attendance_pwa_templates_v1',
+      SETTINGS: 'attendance_pwa_settings_v1'
+    };
+
+    const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+    const DEFAULT_TEMPLATES = [
+      { id: 'tpl-normal', name: '通常', start: '09:00', end: '18:00', breakHours: 1, memo: '' },
+      { id: 'tpl-early', name: '早番', start: '08:00', end: '17:00', breakHours: 1, memo: '早番' },
+      { id: 'tpl-half', name: '半休', start: '09:00', end: '13:00', breakHours: 0, memo: '半休' }
+    ];
+
+    const DEFAULT_SETTINGS = {
+      hourlyWage: 1500,
+      overtimeRate: 1.25,
+      weekendRate: 1.25,
+      includePaidLeave: true
+    };
+
+    let state = {
+      year: new Date().getFullYear(),
+      month: new Date().getMonth() + 1,
+      activeTab: 'sheet',
+      records: {},
+      templates: [],
+      settings: { ...DEFAULT_SETTINGS },
+      modalDateKey: null
+    };
+
+    function loadStorage() {
+      try { state.records = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS)) || {}; } catch { state.records = {}; }
+      try {
+        const t = JSON.parse(localStorage.getItem(STORAGE_KEYS.TEMPLATES));
+        state.templates = (Array.isArray(t) && t.length) ? t : [...DEFAULT_TEMPLATES];
+      } catch { state.templates = [...DEFAULT_TEMPLATES]; }
+      try {
+        state.settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS)) || {}) };
+      } catch { state.settings = { ...DEFAULT_SETTINGS }; }
+    }
+
+    const saveRecords = () => localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
+    const saveTemplates = () => localStorage.setItem(STORAGE_KEYS.TEMPLATES, JSON.stringify(state.templates));
+    const saveSettings = () => localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+
+    const pad2 = n => String(n).padStart(2, '0');
+    const dateKey = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
+    const daysInMonth = (y, m) => new Date(y, m, 0).getDate();
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 1800);
+    }
+
+    function openConfirm(title, message, onOk) {
+      const m = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      m.classList.remove('hidden');
+      const done = () => { m.classList.add('hidden'); };
+      document.getElementById('confirm-cancel-btn').onclick = done;
+      document.getElementById('confirm-ok-btn').onclick = () => { done(); onOk(); };
+    }
+
+    // =========================================================================
+    // Calculation Logic (8h base, overnight shift, paid leave AM/PM/Full)
+    // =========================================================================
+    function toMinutes(str) {
+      if (!str || !str.includes(':')) return null;
+      const [h, m] = str.split(':').map(Number);
+      return (isNaN(h) || isNaN(m)) ? null : h * 60 + m;
+    }
+
+    function calcDay(rec) {
+      const leaveType = rec?.leaveType || 'none';
+      const brk = parseFloat(rec?.breakHours);
+      const safeBreak = isNaN(brk) ? 0 : Math.max(0, brk);
+
+      let leaveHours = 0;
+      if (leaveType === 'full') leaveHours = 8;
+      else if (leaveType === 'am' || leaveType === 'pm') leaveHours = 4;
+
+      let workHours = 0;
+      const s = toMinutes(rec?.start);
+      const e = toMinutes(rec?.end);
+      if (leaveType !== 'full' && s !== null && e !== null) {
+        let diff = e - s;
+        if (diff < 0) diff += 24 * 60; // overnight
+        workHours = Math.max(0, diff / 60 - safeBreak);
+      }
+
+      const credited = workHours + leaveHours;
+      let overtimeHours = 0;
+      let regularWorkHours = workHours;
+      if (credited > 8) {
+        overtimeHours = Math.min(workHours, credited - 8);
+        regularWorkHours = workHours - overtimeHours;
+      }
+
+      return { workHours, regularWorkHours, overtimeHours, leaveHours, hasWorked: workHours > 0 };
+    }
+
+    function calcMonth(y, m) {
+      const days = daysInMonth(y, m);
+      let workDays = 0;
+      let wdTotal = 0, wdReg = 0, wdOt = 0;
+      let weTotal = 0, weReg = 0, weOt = 0;
+      let leaveFull = 0, leaveHalf = 0;
+
+      for (let d = 1; d <= days; d++) {
+        const rec = state.records[dateKey(y, m, d)] || {};
+        const dow = new Date(y, m - 1, d).getDay();
+        const isWeekend = dow === 0 || dow === 6;
+        const c = calcDay(rec);
+        if (c.hasWorked) workDays++;
+
+        if (isWeekend) {
+          weTotal += c.workHours; weReg += c.regularWorkHours; weOt += c.overtimeHours;
+        } else {
+          wdTotal += c.workHours; wdReg += c.regularWorkHours; wdOt += c.overtimeHours;
+        }
+        if (rec.leaveType === 'full') leaveFull++;
+        else if (rec.leaveType === 'am' || rec.leaveType === 'pm') leaveHalf++;
+      }
+
+      const leaveDays = leaveFull + leaveHalf * 0.5;
+      const leaveHours = leaveFull * 8 + leaveHalf * 4;
+      const totalWork = wdTotal + weTotal;
+      const totalOt = wdOt + weOt;
+
+      const wage = Number(state.settings.hourlyWage) || 0;
+      const otRate = Number(state.settings.overtimeRate) || 1.25;
+      const wkRate = Number(state.settings.weekendRate) || 1.25;
+
+      const payWeekdayBase = wdReg * wage;
+      const payWeekdayOt = wdOt * wage * otRate;
+      const payWeekendTotal = (weReg * wage * wkRate) + (weOt * wage * wkRate * otRate);
+      const payPaidLeave = state.settings.includePaidLeave ? leaveHours * wage : 0;
+      const grandTotal = Math.round(payWeekdayBase + payWeekdayOt + payWeekendTotal + payPaidLeave);
+
+      return {
+        workDays, totalWork, totalOt,
+        wdTotal, wdReg, wdOt,
+        weTotal, weReg, weOt,
+        leaveFull, leaveHalf, leaveDays, leaveHours,
+        payWeekdayBase: Math.round(payWeekdayBase),
+        payWeekdayOt: Math.round(payWeekdayOt),
+        payWeekendTotal: Math.round(payWeekendTotal),
+        payPaidLeave: Math.round(payPaidLeave),
+        grandTotal
+      };
+    }
+
+    // =========================================================================
+    // Rendering
+    // =========================================================================
+    function renderHeader() {
+      document.getElementById('current-month-label').textContent = `${state.year}年${state.month}月`;
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = active
+          ? 'nav-tab px-2.5 py-1 rounded-md text-[11px] font-semibold transition bg-white text-cyanDark shadow-sm'
+          : 'nav-tab px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-cyan-50 hover:bg-white/10';
+      });
+      document.getElementById('tab-sheet').classList.toggle('hidden', state.activeTab !== 'sheet');
+      document.getElementById('tab-summary').classList.toggle('hidden', state.activeTab !== 'summary');
+      document.getElementById('tab-templates').classList.toggle('hidden', state.activeTab !== 'templates');
+    }
+
+    function renderMiniSummary() {
+      const s = calcMonth(state.year, state.month);
+      document.getElementById('mini-work-days').textContent = s.workDays;
+      document.getElementById('mini-overtime-hours').textContent = s.totalOt.toFixed(1);
+      document.getElementById('mini-paid-leave').textContent = s.leaveDays.toFixed(1);
+    }
+
+    function renderSheet() {
+      const tbody = document.getElementById('attendance-tbody');
+      tbody.innerHTML = '';
+      const days = daysInMonth(state.year, state.month);
+      const now = new Date();
+      const todayKey = dateKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
+
+      for (let d = 1; d <= days; d++) {
+        const key = dateKey(state.year, state.month, d);
+        const dow = new Date(state.year, state.month - 1, d).getDay();
+        const rec = state.records[key] || { start: '', end: '', breakHours: '', leaveType: 'none', memo: '' };
+        const c = calcDay(rec);
+        const isToday = key === todayKey;
+        const isFullLeave = rec.leaveType === 'full';
+
+        let rowBg = 'bg-white';
+        let dateColor = 'text-slate-700';
+        if (dow === 0) { rowBg = 'bg-roseSoft/70'; dateColor = 'text-rose-600'; }
+        else if (dow === 6) { rowBg = 'bg-blueSoft/70'; dateColor = 'text-blueMain'; }
+        if (isToday) rowBg = 'bg-cyanSoft';
+
+        const leaveStyle =
+          rec.leaveType === 'full' ? 'bg-emerald-100 text-emerald-800 border-emerald-300' :
+          (rec.leaveType === 'am' || rec.leaveType === 'pm') ? 'bg-amber-100 text-amber-800 border-amber-300' :
+          'bg-white text-slate-600 border-slate-200';
+
+        const memoPreview = rec.memo ? escapeHtml(rec.memo) : '';
+
+        const tr = document.createElement('tr');
+        tr.className = `${rowBg} h-[31px]`;
+        tr.dataset.dateKey = key;
+
+        tr.innerHTML = `
+          <td class="px-0.5 py-0.5 text-center leading-tight whitespace-nowrap ${dateColor}">
+            <span class="text-[11px] font-bold tabular-nums">${d}</span><span class="text-[9px] font-medium ml-[1px]">${WEEKDAYS[dow]}</span>
+          </td>
+          <td class="px-[2px] py-0.5">
+            <input type="time" data-field="start" value="${rec.start || ''}" ${isFullLeave ? 'disabled' : ''} class="compact-input" />
+          </td>
+          <td class="px-[2px] py-0.5">
+            <input type="time" data-field="end" value="${rec.end || ''}" ${isFullLeave ? 'disabled' : ''} class="compact-input" />
+          </td>
+          <td class="px-[2px] py-0.5">
+            <input type="number" step="0.25" min="0" max="12" placeholder="1" data-field="breakHours" value="${rec.breakHours !== undefined && rec.breakHours !== '' ? rec.breakHours : ''}" ${isFullLeave ? 'disabled' : ''} class="compact-input" />
+          </td>
+          <td class="px-[2px] py-0.5 text-center tabular-nums">
+            <span class="overtime-cell inline-block text-[10px] font-bold ${c.overtimeHours > 0 ? 'text-cyanDark' : 'text-slate-300'}">${c.overtimeHours > 0 ? c.overtimeHours.toFixed(1) : '-'}</span>
+          </td>
+          <td class="px-[2px] py-0.5">
+            <select data-field="leaveType" class="compact-select ${leaveStyle}">
+              <option value="none" ${(!rec.leaveType || rec.leaveType === 'none') ? 'selected' : ''}>-</option>
+              <option value="am" ${rec.leaveType === 'am' ? 'selected' : ''}>午前</option>
+              <option value="pm" ${rec.leaveType === 'pm' ? 'selected' : ''}>午後</option>
+              <option value="full" ${rec.leaveType === 'full' ? 'selected' : ''}>一日</option>
+            </select>
+          </td>
+          <td class="px-[2px] py-0.5">
+            <div class="flex items-center gap-[2px] w-full min-w-0">
+              <button type="button" data-action="open-row-modal" class="flex-1 min-w-0 h-[26px] px-1 rounded border border-slate-200 bg-white/90 text-[9px] text-left truncate ${memoPreview ? 'text-slate-700 font-medium' : 'text-slate-300'}">
+                ${memoPreview || 'メモ'}
+              </button>
+              <button type="button" data-action="open-row-modal" class="w-[20px] h-[26px] shrink-0 rounded bg-cyanDark text-white text-[9px] font-bold flex items-center justify-center active:bg-cyan-800" aria-label="テンプレート">
+                T
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+      renderMiniSummary();
+    }
+
+    function updateRowOvertime(tr, key) {
+      const c = calcDay(state.records[key] || {});
+      const el = tr.querySelector('.overtime-cell');
+      if (el) {
+        el.textContent = c.overtimeHours > 0 ? c.overtimeHours.toFixed(1) : '-';
+        el.className = `overtime-cell inline-block text-[10px] font-bold ${c.overtimeHours > 0 ? 'text-cyanDark' : 'text-slate-300'}`;
+      }
+      renderMiniSummary();
+    }
+
+    function renderSummary() {
+      const s = calcMonth(state.year, state.month);
+      document.getElementById('summary-month-title').textContent = `${state.year}年${state.month}月 支給見込額`;
+      document.getElementById('salary-total').textContent = `¥${s.grandTotal.toLocaleString()}`;
+      document.getElementById('pay-weekday-base').textContent = `¥${s.payWeekdayBase.toLocaleString()}`;
+      document.getElementById('pay-weekday-ot').textContent = `¥${s.payWeekdayOt.toLocaleString()}`;
+      document.getElementById('pay-weekend-total').textContent = `¥${s.payWeekendTotal.toLocaleString()}`;
+      document.getElementById('pay-paid-leave').textContent = `¥${s.payPaidLeave.toLocaleString()}`;
+
+      document.getElementById('sum-work-days').textContent = `${s.workDays}日`;
+      document.getElementById('sum-total-hours').textContent = `${s.totalWork.toFixed(1)}h`;
+      document.getElementById('sum-overtime-hours').textContent = `${s.totalOt.toFixed(1)}h`;
+
+      document.getElementById('sum-weekday-total').textContent = `${s.wdTotal.toFixed(2)}h`;
+      document.getElementById('sum-weekday-regular').textContent = `${s.wdReg.toFixed(2)}h`;
+      document.getElementById('sum-weekday-overtime').textContent = `${s.wdOt.toFixed(2)}h`;
+
+      document.getElementById('sum-weekend-total').textContent = `${s.weTotal.toFixed(2)}h`;
+      document.getElementById('sum-weekend-regular').textContent = `${s.weReg.toFixed(2)}h`;
+      document.getElementById('sum-weekend-overtime').textContent = `${s.weOt.toFixed(2)}h`;
+
+      document.getElementById('sum-leave-hours').textContent = `${s.leaveHours.toFixed(2)}h`;
+      document.getElementById('sum-leave-days').textContent = `${s.leaveDays.toFixed(1)}日 (1日${s.leaveFull} / 半日${s.leaveHalf})`;
+
+      document.getElementById('setting-hourly-wage').value = state.settings.hourlyWage;
+      document.getElementById('setting-overtime-rate').value = state.settings.overtimeRate;
+      document.getElementById('setting-weekend-rate').value = state.settings.weekendRate;
+      document.getElementById('setting-include-leave').checked = !!state.settings.includePaidLeave;
+    }
+
+    function renderTemplates() {
+      const box = document.getElementById('template-list');
+      box.innerHTML = '';
+      if (!state.templates.length) {
+        box.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bg-white rounded-xl border border-dashed border-slate-300">テンプレートがありません</p>`;
+        return;
+      }
+      state.templates.forEach(tpl => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-xl border border-slate-200 px-3 py-2.5 flex items-center justify-between gap-2 shadow-xs';
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(tpl.name)}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-cyanSoft text-cyanDark font-semibold tabular-nums">休${Number(tpl.breakHours)}h</span>
+            </div>
+            <p class="text-[11px] text-slate-600 tabular-nums mt-0.5">${tpl.start}〜${tpl.end} ${tpl.memo ? '・' + escapeHtml(tpl.memo) : ''}</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-tpl-edit="${tpl.id}" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">編集</button>
+            <button type="button" data-tpl-delete="${tpl.id}" class="px-2.5 py-1 rounded-lg bg-roseSoft text-rose-600 text-[11px] font-semibold">削除</button>
+          </div>
+        `;
+        box.appendChild(card);
+      });
+    }
+
+    function openRowModal(key) {
+      state.modalDateKey = key;
+      const [y, m, d] = key.split('-').map(Number);
+      const dow = WEEKDAYS[new Date(y, m - 1, d).getDay()];
+      document.getElementById('modal-target-date').textContent = `${y}年${m}月${d}日 (${dow})`;
+      document.getElementById('modal-memo-input').value = state.records[key]?.memo || '';
+
+      const opts = document.getElementById('modal-template-options');
+      opts.innerHTML = '';
+      if (!state.templates.length) {
+        opts.innerHTML = `<p class="text-xs text-slate-400 text-center py-2">「テンプレ」タブで作成してください</p>`;
+      } else {
+        state.templates.forEach(tpl => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full text-left px-3 py-2 rounded-lg border border-slate-200 hover:border-cyanMain hover:bg-cyanSoft/50 flex items-center justify-between';
+          btn.innerHTML = `
+            <div>
+              <p class="text-xs font-bold text-slate-800">${escapeHtml(tpl.name)}</p>
+              <p class="text-[10px] text-slate-500 tabular-nums">${tpl.start}〜${tpl.end}（休${Number(tpl.breakHours)}h）${tpl.memo ? ' / ' + escapeHtml(tpl.memo) : ''}</p>
+            </div>
+            <span class="text-xs font-bold text-cyanDark">適用</span>
+          `;
+          btn.onclick = () => {
+            const cur = state.records[key] || {};
+            state.records[key] = {
+              ...cur,
+              start: tpl.start,
+              end: tpl.end,
+              breakHours: tpl.breakHours,
+              memo: tpl.memo || cur.memo || '',
+              leaveType: cur.leaveType === 'full' ? 'none' : (cur.leaveType || 'none')
+            };
+            saveRecords();
+            closeRowModal();
+            renderSheet();
+            showToast(`「${tpl.name}」を適用しました`);
+          };
+          opts.appendChild(btn);
+        });
+      }
+      document.getElementById('row-modal').classList.remove('hidden');
+    }
+
+    function closeRowModal() {
+      document.getElementById('row-modal').classList.add('hidden');
+      state.modalDateKey = null;
+    }
+
+    // =========================================================================
+    // Export / Import
+    // =========================================================================
+    function exportCSV() {
+      const days = daysInMonth(state.year, state.month);
+      const leaveMap = { none: '', am: '午前有給', pm: '午後有給', full: '一日有給' };
+      const rows = [['日付', '曜日', '出勤', '退勤', '休憩(h)', '実働(h)', '残業(h)', '有給', 'メモ']];
+      for (let d = 1; d <= days; d++) {
+        const key = dateKey(state.year, state.month, d);
+        const dow = WEEKDAYS[new Date(state.year, state.month - 1, d).getDay()];
+        const r = state.records[key] || {};
+        const c = calcDay(r);
+        rows.push([
+          key, dow, r.start || '', r.end || '',
+          r.breakHours !== undefined && r.breakHours !== '' ? r.breakHours : '',
+          c.workHours.toFixed(2), c.overtimeHours.toFixed(2),
+          leaveMap[r.leaveType || 'none'] || '',
+          `"${String(r.memo || '').replace(/"/g, '""')}"`
+        ]);
+      }
+      const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `attendance_${state.year}_${pad2(state.month)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSVを出力しました');
+    }
+
+    function exportJSON() {
+      const payload = { exportedAt: new Date().toISOString(), records: state.records, templates: state.templates, settings: state.settings };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `attendance_backup_${state.year}${pad2(state.month)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSONバックアップを保存しました');
+    }
+
+    function importJSON(file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data.records && typeof data.records === 'object') { state.records = data.records; saveRecords(); }
+          if (Array.isArray(data.templates)) { state.templates = data.templates; saveTemplates(); }
+          if (data.settings && typeof data.settings === 'object') { state.settings = { ...DEFAULT_SETTINGS, ...data.settings }; saveSettings(); }
+          renderSheet(); renderSummary(); renderTemplates();
+          showToast('復元しました');
+        } catch {
+          showToast('読み込みに失敗しました');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // Events
+    // =========================================================================
+    function bindEvents() {
+      document.getElementById('prev-month-btn').onclick = () => {
+        state.month--; if (state.month < 1) { state.month = 12; state.year--; }
+        renderHeader(); renderSheet(); renderSummary();
+      };
+      document.getElementById('next-month-btn').onclick = () => {
+        state.month++; if (state.month > 12) { state.month = 1; state.year++; }
+        renderHeader(); renderSheet(); renderSummary();
+      };
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.onclick = () => {
+          state.activeTab = btn.dataset.tab;
+          renderHeader();
+          if (state.activeTab === 'sheet') renderSheet();
+          if (state.activeTab === 'summary') renderSummary();
+          if (state.activeTab === 'templates') renderTemplates();
+        };
+      });
+
+      const tbody = document.getElementById('attendance-tbody');
+      tbody.addEventListener('input', e => {
+        const el = e.target;
+        const field = el.dataset.field;
+        if (!field || field === 'leaveType') return;
+        const tr = el.closest('tr');
+        const key = tr.dataset.dateKey;
+        if (!state.records[key]) state.records[key] = { start: '', end: '', breakHours: '', leaveType: 'none', memo: '' };
+        state.records[key][field] = el.value;
+        saveRecords();
+        updateRowOvertime(tr, key);
+      });
+
+      tbody.addEventListener('change', e => {
+        const el = e.target;
+        if (el.dataset.field !== 'leaveType') return;
+        const tr = el.closest('tr');
+        const key = tr.dataset.dateKey;
+        if (!state.records[key]) state.records[key] = { start: '', end: '', breakHours: '', leaveType: 'none', memo: '' };
+        state.records[key].leaveType = el.value;
+        saveRecords();
+        renderSheet();
+      });
+
+      tbody.addEventListener('click', e => {
+        const btn = e.target.closest('[data-action="open-row-modal"]');
+        if (!btn) return;
+        openRowModal(btn.closest('tr').dataset.dateKey);
+      });
+
+      document.getElementById('close-modal-btn').onclick = closeRowModal;
+      document.getElementById('modal-close-footer-btn').onclick = closeRowModal;
+      document.getElementById('row-modal').onclick = e => { if (e.target.id === 'row-modal') closeRowModal(); };
+
+      document.getElementById('modal-save-memo-btn').onclick = () => {
+        if (!state.modalDateKey) return;
+        const key = state.modalDateKey;
+        if (!state.records[key]) state.records[key] = { start: '', end: '', breakHours: '', leaveType: 'none', memo: '' };
+        state.records[key].memo = document.getElementById('modal-memo-input').value.trim();
+        saveRecords();
+        closeRowModal();
+        renderSheet();
+        showToast('メモを保存しました');
+      };
+
+      document.getElementById('modal-clear-row-btn').onclick = () => {
+        if (!state.modalDateKey) return;
+        delete state.records[state.modalDateKey];
+        saveRecords();
+        closeRowModal();
+        renderSheet();
+        showToast('クリアしました');
+      };
+
+      document.getElementById('export-csv-btn').onclick = exportCSV;
+      document.getElementById('export-json-quick-btn').onclick = exportJSON;
+      document.getElementById('export-json-btn').onclick = exportJSON;
+      document.getElementById('import-json-input').onchange = e => {
+        const f = e.target.files?.[0];
+        if (f) importJSON(f);
+        e.target.value = '';
+      };
+
+      document.getElementById('clear-month-btn').onclick = () => {
+        openConfirm(`${state.year}年${state.month}月を消去`, '当月の入力データをすべて削除しますか？', () => {
+          const days = daysInMonth(state.year, state.month);
+          for (let d = 1; d <= days; d++) delete state.records[dateKey(state.year, state.month, d)];
+          saveRecords();
+          renderSheet(); renderSummary();
+          showToast('当月データを消去しました');
+        });
+      };
+
+      const onSettingChange = () => {
+        state.settings.hourlyWage = parseFloat(document.getElementById('setting-hourly-wage').value) || 0;
+        state.settings.overtimeRate = parseFloat(document.getElementById('setting-overtime-rate').value) || 1;
+        state.settings.weekendRate = parseFloat(document.getElementById('setting-weekend-rate').value) || 1;
+        state.settings.includePaidLeave = document.getElementById('setting-include-leave').checked;
+        saveSettings();
+        renderSummary();
+      };
+      ['setting-hourly-wage', 'setting-overtime-rate', 'setting-weekend-rate', 'setting-include-leave'].forEach(id => {
+        document.getElementById(id).addEventListener('input', onSettingChange);
+        document.getElementById(id).addEventListener('change', onSettingChange);
+      });
+
+      // Template form
+      const resetTpl = () => {
+        document.getElementById('tpl-id').value = '';
+        document.getElementById('tpl-name').value = '';
+        document.getElementById('tpl-start').value = '';
+        document.getElementById('tpl-end').value = '';
+        document.getElementById('tpl-break').value = '1';
+        document.getElementById('tpl-memo').value = '';
+        document.getElementById('template-form-title').textContent = 'テンプレートを追加';
+        document.getElementById('tpl-cancel-edit').classList.add('hidden');
+      };
+      document.getElementById('tpl-cancel-edit').onclick = resetTpl;
+      document.getElementById('template-form').onsubmit = e => {
+        e.preventDefault();
+        const id = document.getElementById('tpl-id').value;
+        const tpl = {
+          id: id || ('tpl-' + Date.now()),
+          name: document.getElementById('tpl-name').value.trim(),
+          start: document.getElementById('tpl-start').value,
+          end: document.getElementById('tpl-end').value,
+          breakHours: parseFloat(document.getElementById('tpl-break').value) || 0,
+          memo: document.getElementById('tpl-memo').value.trim()
+        };
+        if (id) {
+          const i = state.templates.findIndex(t => t.id === id);
+          if (i !== -1) state.templates[i] = tpl;
+          showToast('更新しました');
+        } else {
+          state.templates.push(tpl);
+          showToast('追加しました');
+        }
+        saveTemplates(); resetTpl(); renderTemplates();
+      };
+
+      document.getElementById('template-list').onclick = e => {
+        const eb = e.target.closest('[data-tpl-edit]');
+        const db = e.target.closest('[data-tpl-delete]');
+        if (eb) {
+          const t = state.templates.find(x => x.id === eb.dataset.tplEdit);
+          if (!t) return;
+          document.getElementById('tpl-id').value = t.id;
+          document.getElementById('tpl-name').value = t.name;
+          document.getElementById('tpl-start').value = t.start;
+          document.getElementById('tpl-end').value = t.end;
+          document.getElementById('tpl-break').value = t.breakHours;
+          document.getElementById('tpl-memo').value = t.memo || '';
+          document.getElementById('template-form-title').textContent = 'テンプレートを編集';
+          document.getElementById('tpl-cancel-edit').classList.remove('hidden');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        if (db) {
+          const id = db.dataset.tplDelete;
+          openConfirm('削除確認', 'このテンプレートを削除しますか？', () => {
+            state.templates = state.templates.filter(x => x.id !== id);
+            saveTemplates(); renderTemplates(); showToast('削除しました');
+          });
+        }
+      };
+    }
+
+    loadStorage();
+    bindEvents();
+    renderHeader();
+    renderSheet();
+    renderSummary();
+    renderTemplates();
+  </script>
+</body>
+</html>
